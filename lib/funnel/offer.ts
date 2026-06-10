@@ -27,6 +27,14 @@ export const ACNE_ESSENTIALS = {
   offerPkr: 3499,
 };
 
+export const ACNE_SOLO = {
+  slug: 'acne-solo-protocol',
+  name: 'Acne Serum Solo',
+  concern: 'acne',
+  itemSkus: ['acne'] as const,
+  offerPkr: 1999,
+};
+
 export interface FunnelBundle {
   slug: string;
   name: string;
@@ -39,17 +47,17 @@ export interface FunnelBundle {
   heroFit?: 'cover' | 'contain';
 }
 
-/** The bundles offered in the funnel, in display order (hero first). */
+/** The bundles offered in the funnel, in display order (entry tier first). */
 export const FUNNEL_BUNDLES: FunnelBundle[] = [
   {
-    slug: ACNE_GLOW.slug,
-    name: ACNE_GLOW.name,
-    itemSkus: ACNE_GLOW.itemSkus,
-    offerPkr: ACNE_GLOW.offerPkr,
-    tagline: 'Best results · full 12-week routine',
+    slug: ACNE_SOLO.slug,
+    name: ACNE_SOLO.name,
+    itemSkus: ACNE_SOLO.itemSkus,
+    offerPkr: ACNE_SOLO.offerPkr,
+    tagline: 'Entry tier · the hero serum',
     description:
-      'The complete protocol — cleanse, clear active breakouts, fade post-acne marks, and restore glow. Rescue Wash, Acne Serum, Vitamin C and Retinol, dermatologist-dosed.',
-    hero: '/protocols/acne-glow-protocol/hero.webp',
+      'Just the clinical Acne Serum — niacinamide 10% + azelaic acid that calm active breakouts and fade post-acne marks. The most affordable way to start.',
+    hero: '/protocols/acne-solo-protocol/hero.webp',
   },
   {
     slug: ACNE_ESSENTIALS.slug,
@@ -62,14 +70,14 @@ export const FUNNEL_BUNDLES: FunnelBundle[] = [
     hero: '/protocols/acne-essentials-protocol/hero.webp',
   },
   {
-    slug: 'acne-solo-protocol',
-    name: 'Acne Serum Solo',
-    itemSkus: ['acne'],
-    offerPkr: 1999,
-    tagline: 'Entry tier · the hero serum',
+    slug: ACNE_GLOW.slug,
+    name: ACNE_GLOW.name,
+    itemSkus: ACNE_GLOW.itemSkus,
+    offerPkr: ACNE_GLOW.offerPkr,
+    tagline: 'Best results · full 12-week routine',
     description:
-      'Just the clinical Acne Serum — niacinamide 10% + azelaic acid that calm active breakouts and fade post-acne marks. The most affordable way to start.',
-    hero: '/protocols/acne-solo-protocol/hero.webp',
+      'The complete protocol — cleanse, clear active breakouts, fade post-acne marks, and restore glow. Rescue Wash, Acne Serum, Vitamin C and Retinol, dermatologist-dosed.',
+    hero: '/protocols/acne-glow-protocol/hero.webp',
   },
 ];
 

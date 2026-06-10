@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import NextImage from 'next/image';
-import { Camera, Loader2 } from 'lucide-react';
+import { Camera, Loader2, X } from 'lucide-react';
 import { PROTOCOL_HERO } from '@/lib/funnel/product-images';
 import { ACNE_GLOW, FUNNEL_AI_PROMPT } from '@/lib/funnel/offer';
 import { pushFunnelEvent } from '@/lib/funnel/analytics';
@@ -14,7 +14,7 @@ import { DOCTOR_LINE } from '@/lib/funnel/evidence';
 import type { ReviewCard, CaseStudy } from '@/lib/reviews/types';
 
 export interface ScanResult {
-  beforeUrl: string;      // object URL of the original photo
+  beforeUrl: string;      // data URL of the captured photo
   afterUrl: string | null; // AI projection data URL (null on AI failure)
   source: ZoneSource | null;
   aiSessionId?: string;
@@ -25,22 +25,20 @@ export interface ScanResult {
 const MAX_EDGE = 768;
 const JPEG_QUALITY = 0.72;
 
-/** Downscale an image File to a compact JPEG base64 (no data: prefix). */
-async function downscaleToBase64(file: File): Promise<{ base64: string; objectUrl: string }> {
-  const objectUrl = URL.createObjectURL(file);
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const i = new Image();
-    i.onload = () => resolve(i);
-    i.onerror = reject;
-    i.src = objectUrl;
-  });
-  const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
+/**
+ * Grab the current video frame, downscale it to a compact JPEG, and return
+ * both the base64 (no data: prefix) for the API and a data URL for preview.
+ */
+function captureFrameToBase64(video: HTMLVideoElement): { base64: string; objectUrl: string } {
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(img.width * scale);
-  canvas.height = Math.round(img.height * scale);
-  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
   const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-  return { base64: dataUrl.split(',')[1], objectUrl };
+  return { base64: dataUrl.split(',')[1], objectUrl: dataUrl };
 }
 
 const STAGES = [
@@ -62,13 +60,14 @@ export function ScanStep({
   caseStudies: CaseStudy[];
   aggregate: { avg: number; count: number };
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stageIdx, setStageIdx] = useState(0);
   const [progress, setProgress] = useState(0);
   const [preview, setPreview] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [consent, setConsent] = useState(false);
 
   const stageTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -80,8 +79,47 @@ export function ScanStep({
     progressTimer.current = null;
   }
 
-  // Clear any running timers if the component unmounts mid-analysis.
-  useEffect(() => stopTimers, []);
+  function stopCamera() {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOpen(false);
+  }
+
+  // Clear any running timers / live camera if the component unmounts.
+  useEffect(() => {
+    return () => {
+      stopTimers();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  // Attach the live stream once the <video> is mounted in the overlay.
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraOpen]);
+
+  /** Open the live device camera (front-facing). No gallery / file fallback. */
+  async function openCamera() {
+    setErr(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErr('Your browser does not support camera capture. Please try a different browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch {
+      setErr('We couldn’t access your camera. Please allow camera access in your browser and try again.');
+    }
+  }
 
   function startLoader() {
     setStageIdx(0);
@@ -95,19 +133,22 @@ export function ScanStep({
     }, 350);
   }
 
-  async function handleFile(file: File) {
+  /** Snap the current frame and run the analysis pipeline. */
+  function capturePhoto() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    const { base64, objectUrl } = captureFrameToBase64(video);
+    stopCamera();
+    void runAnalysis(base64, objectUrl);
+  }
+
+  async function runAnalysis(base64: string, objectUrl: string) {
     setErr(null);
-    if (!consent) {
-      setErr('Please tick the consent box so we can analyze your photo.');
-      return;
-    }
     setBusy(true);
+    setPreview(objectUrl);
     pushFunnelEvent('scan_started');
     startLoader();
     try {
-      const { base64, objectUrl } = await downscaleToBase64(file);
-      setPreview(objectUrl);
-
       const analyzeReq = fetch('/api/ai/analyze-skin', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -153,7 +194,7 @@ export function ScanStep({
       });
     } catch {
       stopTimers();
-      setErr('Something went wrong reading your photo. Please try another, clearer photo.');
+      setErr('Something went wrong reading your photo. Please try again in good, even light.');
       setBusy(false);
     }
   }
@@ -182,33 +223,16 @@ export function ScanStep({
         />
       </div>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="user"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handleFile(f);
-        }}
-      />
-
-      <label className="funnel-consent">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        <span>I agree to Clarté analyzing my photo to generate a skin projection.</span>
-      </label>
-
       <button
         type="button"
         className="funnel-cta"
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
+        disabled={busy || cameraOpen}
+        onClick={openCamera}
       >
         {busy ? (
           <><Loader2 className="h-5 w-5 animate-spin" /> Analysing…</>
         ) : (
-          <><Camera className="h-5 w-5" /> Take / upload photo</>
+          <><Camera className="h-5 w-5" /> Take a photo</>
         )}
       </button>
 
@@ -217,6 +241,23 @@ export function ScanStep({
       <CaseStudies cases={caseStudies} heading="Real 12-week before & afters" />
 
       <Reviews reviews={reviews} heading="What customers say" />
+
+      {cameraOpen && (
+        <div className="funnel-camera" role="dialog" aria-label="Camera">
+          <div className="funnel-camera-frame">
+            <video ref={videoRef} className="funnel-camera-video" autoPlay playsInline muted />
+          </div>
+          <p className="funnel-camera-hint">Center your face in good, even light.</p>
+          <div className="funnel-camera-actions">
+            <button type="button" className="funnel-camera-capture" onClick={capturePhoto}>
+              <Camera className="h-5 w-5" /> Capture
+            </button>
+            <button type="button" className="funnel-camera-cancel" onClick={stopCamera} aria-label="Cancel">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {busy && (
         <div className="funnel-loader" role="status" aria-live="polite">

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Banknote, Loader2, Check } from 'lucide-react';
 import { useCart } from '@/lib/cart/use-cart';
 import {
-  ACNE_GLOW,
+  ACNE_SOLO,
   SHIPPING_PKR,
   FUNNEL_TIMER_KEY,
   FUNNEL_BUNDLES,
@@ -72,7 +72,7 @@ export function OfferStep({
 
   useEffect(() => {
     clearCart();
-    addBundle(ACNE_GLOW.slug); // default to the full protocol (hero offer)
+    addBundle(ACNE_SOLO.slug); // default to the entry-tier solo serum (promoted first)
     pushFunnelEvent('offer_viewed');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

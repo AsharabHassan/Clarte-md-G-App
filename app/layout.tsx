@@ -14,12 +14,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, // ad landing page — keep out of organic index
 };
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-WPMSC53Q';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Google Tag Manager — head snippet (placed as high in <head> as possible) */}
+        {GTM_ID && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','${GTM_ID}');`,
+            }}
+          />
+        )}
         {/*
           Font loading strategy:
           - Preconnect to both Google hosts first so the DNS/TLS handshake
@@ -37,18 +49,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
           rel="stylesheet"
         />
-        {/* Google Tag Manager — head snippet */}
-        {GTM_ID && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${GTM_ID}');`,
-            }}
-          />
-        )}
         {/* Meta (Facebook) Pixel — base code */}
         <script
           dangerouslySetInnerHTML={{
@@ -71,6 +71,17 @@ fbq('track', 'PageView');`,
         hydration attribute mismatches on this element only.
       */}
       <body suppressHydrationWarning>
+        {/* Google Tag Manager — noscript (immediately after the opening <body> tag) */}
+        {GTM_ID && (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+              height="0"
+              width="0"
+              style={{ display: 'none', visibility: 'hidden' }}
+            />
+          </noscript>
+        )}
         {/* Meta (Facebook) Pixel — noscript fallback */}
         <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -82,17 +93,6 @@ fbq('track', 'PageView');`,
             alt=""
           />
         </noscript>
-        {/* Google Tag Manager — noscript body iframe */}
-        {GTM_ID && (
-          <noscript>
-            <iframe
-              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
-              height="0"
-              width="0"
-              style={{ display: 'none', visibility: 'hidden' }}
-            />
-          </noscript>
-        )}
         <CartProvider>
           <div className="funnel-root">
             <header className="funnel-topbar">
